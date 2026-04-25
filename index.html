@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battleship Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: #0a1628;
+            color: #c8d6e5;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            font-size: 1rem;
+            color: #00e676;
+            margin-bottom: 15px;
+            min-height: 24px;
+        }
+
+        .restart-btn {
+            background: #b71c1c;
+            color: white;
+            border: 2px solid #ff5252;
+            padding: 10px 24px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+        }
+
+        .restart-btn:hover {
+            background: #ff5252;
+            box-shadow: 0 0 15px rgba(255, 82, 82, 0.5);
+        }
+
+        .game-area {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .board-container {
+            text-align: center;
+        }
+
+        .board-container h2 {
+            font-size: 1rem;
+            color: #78909c;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, 38px);
+            grid-template-rows: repeat(10, 38px);
+            gap: 2px;
+            background: #1a2a44;
+            padding: 4px;
+            border: 2px solid #2c3e6b;
+            border-radius: 4px;
+        }
+
+        .cell {
+            width: 38px;
+            height: 38px;
+            background: #1e3a5f;
+            border: 1px solid #2c4a6f;
+            cursor: default;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: background 0.2s;
+            border-radius: 2px;
+        }
+
+        #ai-board .cell:not(.hit):not(.miss) {
+            cursor: crosshair;
+        }
+
+        #ai-board .cell:not(.hit):not(.miss):hover {
+            background: #2e5a8f;
+            box-shadow: inset 0 0 8px rgba(0, 230, 118, 0.3);
+        }
+
+        .cell.ship {
+            border-color: #546e7a;
+            position: relative;
+            overflow: hidden;
+            background: #2a4a2a;
+        }
+
+        /* Red stripe - horizontal */
+        .cell.ship.ship-h::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 4px;
+            transform: translateY(-50%);
+            background: #cc2222;
+            z-index: 1;
+        }
+
+        /* Red stripe - vertical */
+        .cell.ship.ship-v::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            transform: translateX(-50%);
+            background: #cc2222;
+            z-index: 1;
+        }
+
+        /* Pointed bow/stern - horizontal */
+        .cell.ship.ship-h.ship-bow {
+            clip-path: polygon(100% 0%, 100% 100%, 0% 50%);
+        }
+        .cell.ship.ship-h.ship-stern {
+            clip-path: polygon(0% 0%, 100% 50%, 0% 100%);
+        }
+
+        /* Pointed bow/stern - vertical */
+        .cell.ship.ship-v.ship-bow {
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+        }
+        .cell.ship.ship-v.ship-stern {
+            clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+        }
+
+
+        /* X marker on player ship when hit */
+        .cell.ship.ship-hit-marker::after {
+            content: "\2716";
+            color: #ff3333;
+            font-size: 1.3rem;
+            font-weight: bold;
+            z-index: 2;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .cell.hit {
+            background: #c62828;
+            border-color: #e53935;
+        }
+
+        .cell.hit::after {
+            content: "\2716";
+            color: #ffcdd2;
+            font-size: 1.1rem;
+        }
+
+        .cell.miss {
+            background: #1a2a44;
+            border-color: #2c3e6b;
+        }
+
+        .cell.miss::after {
+            content: "";
+        }
+
+        .cell.sunk {
+            background: #6b1010;
+            border-color: #8b1a1a;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Green stripe on sunk - horizontal */
+        .cell.sunk.ship-h::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 4px;
+            transform: translateY(-50%);
+            background: #1a6b1a;
+            z-index: 1;
+        }
+
+        /* Green stripe on sunk - vertical */
+        .cell.sunk.ship-v::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            transform: translateX(-50%);
+            background: #1a6b1a;
+            z-index: 1;
+        }
+
+        /* Pointed bow/stern on sunk - horizontal */
+        .cell.sunk.ship-h.ship-bow {
+            clip-path: polygon(100% 0%, 100% 100%, 0% 50%);
+        }
+        .cell.sunk.ship-h.ship-stern {
+            clip-path: polygon(0% 0%, 100% 50%, 0% 100%);
+        }
+
+        /* Pointed bow/stern on sunk - vertical */
+        .cell.sunk.ship-v.ship-bow {
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+        }
+        .cell.sunk.ship-v.ship-stern {
+            clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+        }
+
+        .cell.sunk::after {
+            content: '';
+        }
+
+        /* Explosion effect overlay */
+        .explosion-effect {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .explosion-effect .burst {
+            position: absolute;
+            border-radius: 50%;
+            animation: explodeBurst 0.6s ease-out forwards;
+        }
+
+        .explosion-effect .burst:nth-child(1) {
+            width: 100%; height: 100%; top: 0; left: 0;
+            background: radial-gradient(circle, #ff6600 0%, #ff3300 40%, transparent 70%);
+            animation-duration: 0.5s;
+        }
+        .explosion-effect .burst:nth-child(2) {
+            width: 140%; height: 140%; top: -20%; left: -20%;
+            background: radial-gradient(circle, rgba(255, 200, 0, 0.8) 0%, transparent 60%);
+            animation-duration: 0.7s;
+            animation-delay: 0.05s;
+        }
+        .explosion-effect .burst:nth-child(3) {
+            width: 60%; height: 60%; top: 20%; left: 20%;
+            background: radial-gradient(circle, #fff 0%, rgba(255, 100, 0, 0.6) 50%, transparent 70%);
+            animation-duration: 0.4s;
+        }
+
+        @keyframes explodeBurst {
+            0% { transform: scale(0); opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        /* Smoke after explosion */
+        .explosion-effect .smoke {
+            position: absolute;
+            width: 80%; height: 80%; top: 10%; left: 10%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(80, 80, 80, 0.7) 0%, transparent 70%);
+            animation: smokeRise 1s ease-out forwards;
+            animation-delay: 0.3s;
+            opacity: 0;
+        }
+
+        @keyframes smokeRise {
+            0% { opacity: 0; transform: scale(0.5) translateY(0); }
+            30% { opacity: 0.6; }
+            100% { opacity: 0; transform: scale(1.8) translateY(-60%); }
+        }
+
+        /* Splash effect overlay */
+        .splash-effect {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .splash-effect .ring {
+            position: absolute;
+            border: 2px solid rgba(100, 180, 255, 0.8);
+            border-radius: 50%;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            animation: splashRing 0.7s ease-out forwards;
+        }
+
+        .splash-effect .ring:nth-child(1) {
+            width: 20px; height: 20px;
+        }
+        .splash-effect .ring:nth-child(2) {
+            width: 34px; height: 34px;
+            animation-delay: 0.1s;
+            border-color: rgba(100, 180, 255, 0.5);
+        }
+        .splash-effect .ring:nth-child(3) {
+            width: 48px; height: 48px;
+            animation-delay: 0.2s;
+            border-color: rgba(100, 180, 255, 0.3);
+        }
+
+        @keyframes splashRing {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+
+        .splash-effect .droplet {
+            position: absolute;
+            width: 4px; height: 4px;
+            background: rgba(150, 210, 255, 0.9);
+            border-radius: 50%;
+            top: 50%; left: 50%;
+            animation: splashDrop 0.6s ease-out forwards;
+        }
+
+        .splash-effect .droplet:nth-child(4) { animation-delay: 0s; --dx: -12px; --dy: -16px; }
+        .splash-effect .droplet:nth-child(5) { animation-delay: 0.03s; --dx: 10px; --dy: -18px; }
+        .splash-effect .droplet:nth-child(6) { animation-delay: 0.06s; --dx: 14px; --dy: -10px; }
+        .splash-effect .droplet:nth-child(7) { animation-delay: 0.02s; --dx: -8px; --dy: -20px; }
+        .splash-effect .droplet:nth-child(8) { animation-delay: 0.05s; --dx: -16px; --dy: -8px; }
+        .splash-effect .droplet:nth-child(9) { animation-delay: 0.04s; --dx: 6px; --dy: -22px; }
+
+        @keyframes splashDrop {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+        }
+
+        .fire-away-banner {
+            position: fixed;
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%) translateX(-100%);
+            font-size: 5rem;
+            color: #ffd700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 0, 0, 0.5);
+            letter-spacing: 12px;
+            pointer-events: none;
+            z-index: 100;
+            white-space: nowrap;
+            font-weight: bold;
+        }
+
+        .fire-away-banner.animate {
+            animation: fireSweep 2s ease-in-out forwards;
+        }
+
+        @keyframes fireSweep {
+            0%   { transform: translateY(-50%) translateX(-100%); opacity: 0; }
+            15%  { opacity: 1; }
+            40%  { transform: translateY(-50%) translateX(calc(50vw - 50%)); opacity: 1; }
+            60%  { transform: translateY(-50%) translateX(calc(50vw - 50%)); opacity: 1; }
+            85%  { opacity: 1; }
+            100% { transform: translateY(-50%) translateX(100vw); opacity: 0; }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .modal-content {
+            background: #1a2a44;
+            border: 2px solid #ffd700;
+            padding: 40px 60px;
+            text-align: center;
+            border-radius: 8px;
+        }
+
+        .modal-content h2 {
+            font-size: 1.8rem;
+            color: #ffd700;
+            margin-bottom: 20px;
+        }
+
+        .modal-content button {
+            background: #1b5e20;
+            color: white;
+            border: 2px solid #4caf50;
+            padding: 12px 30px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1rem;
+            cursor: pointer;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+        }
+
+        .modal-content button:hover {
+            background: #4caf50;
+            box-shadow: 0 0 15px rgba(76, 175, 80, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>US NAVY BATTLESHIP</h1>
+            <div id="status" class="status">Your Turn - Click on AI's board to attack!</div>
+            <button id="restart-btn" class="restart-btn" onclick="resetGame()">ABORT MISSION</button>
+        </header>
+        
+        <main class="game-area">
+            <section class="board-container">
+                <h2>FLEET COMMAND</h2>
+                <div id="player-board" class="board"></div>
+            </section>
+            
+            <section class="board-container">
+                <h2>HOSTILE WATERS (ENGAGE)</h2>
+                <div id="ai-board" class="board"></div>
+            </section>
+        </main>
+        
+        <div id="fire-away-banner" class="fire-away-banner hidden">FIRE AWAY!</div>
+        
+        <div id="game-over-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2 id="game-result"></h2>
+                <button onclick="resetGame()">NEW MISSION</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const BOARD_SIZE = 10;
+        const SHIPS = [
+            { name: 'Carrier', size: 5 },
+            { name: 'Battleship', size: 4 },
+            { name: 'Cruiser', size: 3 },
+            { name: 'Submarine', size: 3 },
+            { name: 'Destroyer', size: 2 }
+        ];
+
+        let playerBoard = [];
+        let aiBoard = [];
+        let playerShips = [];
+        let aiShips = [];
+        let isPlayerTurn = true;
+        let gameOver = false;
+
+        // AI hunt/target mode state
+        let aiHitQueue = [];
+        let aiTriedCells = new Set();
+
+        function createEmptyBoard() {
+            return Array.from({ length: BOARD_SIZE }, () =>
+                Array.from({ length: BOARD_SIZE }, () => ({
+                    hasShip: false,
+                    isHit: false,
+                    shipIndex: -1
+                }))
+            );
+        }
+
+        function canPlaceShip(board, row, col, size, horizontal) {
+            for (let i = 0; i < size; i++) {
+                const r = horizontal ? row : row + i;
+                const c = horizontal ? col + i : col;
+                if (r >= BOARD_SIZE || c >= BOARD_SIZE || board[r][c].hasShip) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function placeShip(board, ships, ship, shipIndex) {
+            let placed = false;
+            while (!placed) {
+                const horizontal = Math.random() < 0.5;
+                const row = Math.floor(Math.random() * BOARD_SIZE);
+                const col = Math.floor(Math.random() * BOARD_SIZE);
+                if (canPlaceShip(board, row, col, ship.size, horizontal)) {
+                    const cells = [];
+                    for (let i = 0; i < ship.size; i++) {
+                        const r = horizontal ? row : row + i;
+                        const c = horizontal ? col + i : col;
+                        board[r][c].hasShip = true;
+                        board[r][c].shipIndex = shipIndex;
+                        cells.push({ r, c });
+                    }
+                    ships.push({ name: ship.name, size: ship.size, cells, hits: 0, horizontal });
+                    placed = true;
+                }
+            }
+        }
+
+        function placeAllShips(board, ships) {
+            SHIPS.forEach((ship, index) => placeShip(board, ships, ship, index));
+        }
+
+        function renderBoard(boardData, elementId, showShips) {
+            const boardEl = document.getElementById(elementId);
+            boardEl.innerHTML = '';
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    const data = boardData[r][c];
+                    if (data.isHit && data.hasShip) {
+                        const shipArr = elementId === 'player-board' ? playerShips : aiShips;
+                        const ship = shipArr[data.shipIndex];
+                        const isSunk = ship && ship.hits >= ship.size;
+
+                        if (elementId === 'player-board') {
+                            // Player board: keep ship look, overlay an X
+                            cell.classList.add('ship', 'ship-hit-marker');
+                            if (ship) {
+                                cell.classList.add(ship.horizontal ? 'ship-h' : 'ship-v');
+                                const idx = ship.cells.findIndex(p => p.r === r && p.c === c);
+                                if (idx === 0) cell.classList.add('ship-bow');
+                                else if (idx === ship.size - 1) cell.classList.add('ship-stern');
+                            }
+                        } else {
+                            // AI board: show sunk ship or red hit
+                            cell.classList.add(isSunk ? 'sunk' : 'hit');
+                            if (isSunk && ship) {
+                                cell.classList.add(ship.horizontal ? 'ship-h' : 'ship-v');
+                                const idx = ship.cells.findIndex(p => p.r === r && p.c === c);
+                                if (idx === 0) cell.classList.add('ship-bow');
+                                else if (idx === ship.size - 1) cell.classList.add('ship-stern');
+                            }
+                        }
+                    } else if (data.isHit) {
+                        cell.classList.add('miss');
+                    } else if (showShips && data.hasShip) {
+                        cell.classList.add('ship');
+                        const shipArr = elementId === 'player-board' ? playerShips : aiShips;
+                        const shipObj = shipArr[data.shipIndex];
+                        if (shipObj) {
+                            const typeCls = 'ship-' + shipObj.name.toLowerCase();
+                            cell.classList.add(typeCls);
+                            cell.classList.add(shipObj.horizontal ? 'ship-h' : 'ship-v');
+                            const idx = shipObj.cells.findIndex(p => p.r === r && p.c === c);
+                            if (idx === 0) cell.classList.add('ship-bow');
+                            else if (idx === shipObj.size - 1) cell.classList.add('ship-stern');
+                            if (idx === Math.floor(shipObj.size / 2)) cell.classList.add('ship-bridge');
+                        }
+                    }
+
+                    if (elementId === 'ai-board') {
+                        cell.addEventListener('click', () => handlePlayerAttack(r, c));
+                    }
+
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function showIntroBanner() {
+            const banner = document.getElementById('fire-away-banner');
+            banner.classList.remove('hidden');
+            banner.classList.remove('animate');
+            banner.offsetHeight;
+            banner.classList.add('animate');
+            setTimeout(() => {
+                banner.classList.add('hidden');
+                banner.classList.remove('animate');
+            }, 2100);
+        }
+
+        function playEffect(row, col, boardId, isHit) {
+            const boardEl = document.getElementById(boardId);
+            const cellIndex = row * BOARD_SIZE + col;
+            const cell = boardEl.children[cellIndex];
+            if (!cell) return;
+
+            cell.style.position = 'relative';
+            cell.style.overflow = 'visible';
+
+            const effect = document.createElement('div');
+            if (isHit) {
+                effect.className = 'explosion-effect';
+                effect.innerHTML = '<div class="burst"></div><div class="burst"></div><div class="burst"></div><div class="smoke"></div>';
+            } else {
+                effect.className = 'splash-effect';
+                effect.innerHTML = '<div class="ring"></div><div class="ring"></div><div class="ring"></div>'
+                    + '<div class="droplet"></div><div class="droplet"></div><div class="droplet"></div>'
+                    + '<div class="droplet"></div><div class="droplet"></div><div class="droplet"></div>';
+            }
+
+            cell.appendChild(effect);
+            setTimeout(() => effect.remove(), 1200);
+        }
+
+        function setStatus(msg) {
+            document.getElementById('status').textContent = msg;
+        }
+
+        function checkSunk(ships, shipIndex) {
+            const ship = ships[shipIndex];
+            return ship.hits >= ship.size;
+        }
+
+        function allShipsSunk(ships) {
+            return ships.every(ship => ship.hits >= ship.size);
+        }
+
+        function handlePlayerAttack(row, col) {
+            if (!isPlayerTurn || gameOver) return;
+            if (aiBoard[row][col].isHit) return;
+
+            aiBoard[row][col].isHit = true;
+            const isHit = aiBoard[row][col].hasShip;
+
+            if (isHit) {
+                const si = aiBoard[row][col].shipIndex;
+                aiShips[si].hits++;
+                if (checkSunk(aiShips, si)) {
+                    setStatus(`You sunk the AI's ${aiShips[si].name}!`);
+                } else {
+                    setStatus('HIT! Direct hit on enemy vessel!');
+                }
+            } else {
+                setStatus('MISS. No contact.');
+            }
+
+            renderBoard(aiBoard, 'ai-board', false);
+            playEffect(row, col, 'ai-board', isHit);
+
+            if (allShipsSunk(aiShips)) {
+                endGame(true);
+                return;
+            }
+
+            isPlayerTurn = false;
+            setTimeout(aiTurn, 800);
+        }
+
+        function aiTurn() {
+            if (gameOver) return;
+
+            let row, col;
+
+            // Smart AI: target adjacent cells of previous hits
+            while (aiHitQueue.length > 0) {
+                const target = aiHitQueue.shift();
+                row = target.r;
+                col = target.c;
+                if (!aiTriedCells.has(`${row},${col}`)) {
+                    break;
+                }
+                row = undefined;
+            }
+
+            if (row === undefined) {
+                // Hunt mode: random pick
+                do {
+                    row = Math.floor(Math.random() * BOARD_SIZE);
+                    col = Math.floor(Math.random() * BOARD_SIZE);
+                } while (aiTriedCells.has(`${row},${col}`));
+            }
+
+            aiTriedCells.add(`${row},${col}`);
+            playerBoard[row][col].isHit = true;
+
+            if (playerBoard[row][col].hasShip) {
+                const si = playerBoard[row][col].shipIndex;
+                playerShips[si].hits++;
+
+                // Enqueue adjacent cells for targeting
+                const adj = [
+                    { r: row - 1, c: col },
+                    { r: row + 1, c: col },
+                    { r: row, c: col - 1 },
+                    { r: row, c: col + 1 }
+                ];
+                adj.forEach(a => {
+                    if (a.r >= 0 && a.r < BOARD_SIZE && a.c >= 0 && a.c < BOARD_SIZE
+                        && !aiTriedCells.has(`${a.r},${a.c}`)) {
+                        aiHitQueue.push(a);
+                    }
+                });
+
+                if (checkSunk(playerShips, si)) {
+                    setStatus(`AI sunk your ${playerShips[si].name}! Your turn.`);
+                } else {
+                    setStatus('AI scored a hit! Your turn.');
+                }
+            } else {
+                setStatus('AI missed. Your turn - attack!');
+            }
+
+            renderBoard(playerBoard, 'player-board', true);
+
+            if (allShipsSunk(playerShips)) {
+                endGame(false);
+                return;
+            }
+
+            isPlayerTurn = true;
+        }
+
+        function endGame(playerWon) {
+            gameOver = true;
+            const result = document.getElementById('game-result');
+            result.textContent = playerWon
+                ? 'VICTORY! All enemy ships destroyed!'
+                : 'DEFEAT. Your fleet has been sunk.';
+            document.getElementById('game-over-modal').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            playerBoard = createEmptyBoard();
+            aiBoard = createEmptyBoard();
+            playerShips = [];
+            aiShips = [];
+            isPlayerTurn = true;
+            gameOver = false;
+            aiHitQueue = [];
+            aiTriedCells = new Set();
+
+            placeAllShips(playerBoard, playerShips);
+            placeAllShips(aiBoard, aiShips);
+
+            renderBoard(playerBoard, 'player-board', true);
+            renderBoard(aiBoard, 'ai-board', false);
+
+            setStatus('Your Turn - Click on AI\'s board to attack!');
+            document.getElementById('game-over-modal').classList.add('hidden');
+            showIntroBanner();
+        }
+
+        // Initialize
+        resetGame();
+    </script>
+</body>
+</html>
